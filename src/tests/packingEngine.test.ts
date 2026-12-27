@@ -1,6 +1,6 @@
 
 import { describe, it, expect } from "vitest";
-import { packItems } from "../algorithms/packingEngine";
+import { packItems, packItemsBest } from "../algorithms/packingEngine";
 import type { Item, Truck } from "../types/packing.types";
 import { loads } from "../data/loadData";
 import { isLoadingSequenceValid } from "../algorithms/loadingSequenceValidation";
@@ -28,6 +28,13 @@ const items: Item[] = [
 ];
 
 describe("Packing Engine", () => {
+  it("compares packing strategies and returns a best plan", () => {
+    const best = packItemsBest(items, truck);
+    expect(["largest-volume", "heaviest-first", "longest-first"]).toContain(
+      best.strategy
+    );
+    expect(best.result.loadedItems.length).toBeGreaterThan(0);
+  });
   it("should pack items inside the truck", () => {
     const result = packItems(items, truck);
 

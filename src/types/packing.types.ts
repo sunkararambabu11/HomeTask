@@ -48,10 +48,7 @@ export interface PlacedItem {
 }
 
 // Reasons for items left behind
-export type RejectionReason =
-  | "TOO_BIG"
-  | "OVER_WEIGHT"
-  | "NO_SPACE";
+export type RejectionReason = |"TOO_BIG"| "OVER_WEIGHT"| "NO_SPACE";
 
 // An item that could not be loaded
 export interface LeftBehindItem {
@@ -71,4 +68,14 @@ export interface PackingResult {
   usedVolume: number;
   volumeUsedPercentage: number;
   loadingSequence: PlacedItem[];
+}
+
+export type PackingStrategy =
+  | "largest-volume"
+  | "heaviest-first"
+  | "longest-first";
+
+export interface BestPackingResult {
+  result: PackingResult;
+  strategy: PackingStrategy;
 }

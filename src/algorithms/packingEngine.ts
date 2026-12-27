@@ -5,11 +5,13 @@ import type {
   PlacedItem,
   LeftBehindItem,
   PackingResult,
+  PackingStrategy,
+  BestPackingResult,
 } from "../types/packing.types";
 
 import {
   expandItems,
-  sortItemsByVolume,
+  sortItemsByStrategy,
 } from "./packingAlgorithm";
 
 import {
@@ -96,10 +98,11 @@ function getOrientations(item: Item) {
 
 export function packItems(
   items: Item[],
-  truck: Truck
+  truck: Truck,
+  strategy: PackingStrategy = "largest-volume"
 ): PackingResult {
   validateInput(items, truck);
-  const expandedItems = sortItemsByVolume(expandItems(items));
+  const expandedItems = sortItemsByStrategy(expandItems(items), strategy);
 
   const placedItems: PlacedItem[] = [];
   const leftBehindItems: LeftBehindItem[] = [];
@@ -200,4 +203,35 @@ export function packItems(
       (usedVolume / truckVolume) * 100,
     loadingSequence: [...placedItems],
   };
+}
+
+export function packItemsBest(
+  items: Item[],
+  truck: Truck
+): BestPackingResult {
+  validateInput(items, truck);
+  const strategies: PackingStrategy[] = [
+    "largest-volume",
+    "heaviest-first",
+    "longest-first",
+  ];
+
+  const plans = strategies.map((strategy) => ({
+    strategy,
+    result: packItems(items, truck, strategy),
+  }));
+
+  plans.sort((a, b) => {
+    const loadedCountDifference =
+      b.result.loadedItems.length - a.result.loadedItems.length;
+    if (loadedCountDifference !== 0) return loadedCountDifference;
+
+    const weightDifference =
+      b.result.totalLoadedWeight - a.result.totalLoadedWeight;
+    if (weightDifference !== 0) return weightDifference;
+
+    return b.result.usedVolume - a.result.usedVolume;
+  });
+
+  return plans[0];
 }

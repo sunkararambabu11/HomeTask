@@ -38,8 +38,7 @@ function TruckVisualization({
   );
   const colorForItem = (itemId: string) => {
     const color = colorById.get(itemId);
-    if (!color) throw new Error(`Unknown item type: ${itemId}`);
-    return color;
+    return color ?? "#94a3b8";
   };
   const scale = 1000 / truck.length;
 

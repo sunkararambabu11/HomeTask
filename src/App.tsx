@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import "./App.css";
 import { loads } from "./data/loadData";
-import { packItems } from "./algorithms/packingEngine";
+import { packItemsBest } from "./algorithms/packingEngine";
 import TruckVisualization from "./planner/TruckVisualization";
 import LoadingSequence from "./sequence/LoadingSequence";
 import { isLoadingSequenceValid } from "./algorithms/loadingSequenceValidation";
+import type { Item } from "./types/packing.types";
 import {
   Truck,
   Package,
@@ -21,18 +22,91 @@ function App() {
   const [selectedLoadIndex, setSelectedLoadIndex] = useState(0);
 
   const selectedLoad = loads[selectedLoadIndex];
+  const [draftItems, setDraftItems] = useState<Item[]>(selectedLoad.items);
+  const [plannedItems, setPlannedItems] = useState<Item[]>(selectedLoad.items);
+  const [packingError, setPackingError] = useState<string | null>(null);
 
-  const packingResult = packItems(
-    selectedLoad.items,
-    selectedLoad.truck
+  const bestPacking = useMemo(
+    () => packItemsBest(plannedItems, selectedLoad.truck),
+    [plannedItems, selectedLoad.truck]
   );
+  const packingResult = bestPacking.result;
+  const packingStrategyLabels = {
+    "largest-volume": "Largest Volume",
+    "heaviest-first": "Heaviest First",
+    "longest-first": "Longest First",
+  };
+
+  const handleLoadChange = (index: number) => {
+    const load = loads[index];
+    setSelectedLoadIndex(index);
+    setDraftItems(load.items.map((item) => ({ ...item })));
+    setPlannedItems(load.items.map((item) => ({ ...item })));
+    setPackingError(null);
+  };
+
+  const updateDraftItem = (
+    itemIndex: number,
+    field: keyof Item,
+    value: string | number | boolean
+  ) => {
+    setDraftItems((items) =>
+      items.map((item, index) =>
+        index === itemIndex ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const removeDraftItem = (itemIndex: number) => {
+    setDraftItems((items) => items.filter((_, index) => index !== itemIndex));
+  };
+
+  const addDraftItem = () => {
+    setDraftItems((items) => {
+      const usedIds = new Set(items.map((item) => item.id));
+      let nextNumber = 1;
+      let nextId = `NEW-${nextNumber}`;
+      while (usedIds.has(nextId)) {
+        nextNumber += 1;
+        nextId = `NEW-${nextNumber}`;
+      }
+
+      return [
+        ...items,
+        {
+          id: nextId,
+          name: "New item",
+          length: 100,
+          width: 100,
+          height: 100,
+          weightKg: 10,
+          qty: 1,
+          canStackOnTop: true,
+        },
+      ];
+    });
+  };
+
+  const planAgain = () => {
+    try {
+      packItemsBest(draftItems, selectedLoad.truck);
+      setPlannedItems(draftItems.map((item) => ({ ...item })));
+      setPackingError(null);
+    } catch (error) {
+      setPackingError(
+        error instanceof Error ? error.message : "The item data is invalid."
+      );
+    }
+  };
+
+
 
   const isSequenceValid = isLoadingSequenceValid(
     packingResult.loadingSequence,
     selectedLoad.truck.length
   );
 
-  const totalItems = selectedLoad.items.reduce(
+  const totalItems = plannedItems.reduce(
     (total, item) => total + item.qty,
     0
   );
@@ -93,9 +167,7 @@ function App() {
             <select
               id="load-select"
               value={selectedLoadIndex}
-              onChange={(event) =>
-                setSelectedLoadIndex(Number(event.target.value))
-              }
+              onChange={(event) => handleLoadChange(Number(event.target.value))}
             >
               {loads.map((load, index) => (
                 <option key={load.name} value={index}>
@@ -136,8 +208,126 @@ function App() {
             </div>
             <div className="spec-item">
               <span>Item Types</span>
-              <strong>{selectedLoad.items.length}</strong>
+              <strong>{plannedItems.length}</strong>
             </div>
+          </div>
+        </section>
+
+        <section className="content-panel item-editor-panel">
+          <div className="panel-heading">
+            <div className="panel-icon">
+              <Package size={20} />
+            </div>
+            <div>
+              <h3>Edit Shipment Items</h3>
+              <p>Change quantities or dimensions, then run the planner again.</p>
+            </div>
+            <div className="item-editor-actions">
+              <button type="button" className="secondary-button" onClick={addDraftItem}>
+                Add Item
+              </button>
+              <button type="button" className="primary-button" onClick={planAgain}>
+                Plan Again
+              </button>
+            </div>
+          </div>
+
+          {packingError && (
+            <div className="packing-error" role="alert">
+              {packingError}
+            </div>
+          )}
+
+          <div className="item-editor-table">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>ID</th>
+                  <th>Length mm</th>
+                  <th>Width mm</th>
+                  <th>Height mm</th>
+                  <th>Weight kg</th>
+                  <th>Qty</th>
+                  <th>Stackable</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {draftItems.map((item, index) => (
+                  <tr key={item.id}>
+                    <td>
+                      <input
+                        aria-label={`${item.id} name`}
+                        value={item.name}
+                        onChange={(event) =>
+                          updateDraftItem(index, "name", event.target.value)
+                        }
+                      />
+                    </td>
+                    <td>
+                      <span className="instance-id">{item.id}</span>
+                    </td>
+                    {(["length", "width", "height"] as const).map((field) => (
+                      <td key={field}>
+                        <input
+                          aria-label={`${item.id} ${field}`}
+                          type="number"
+                          min="1"
+                          value={item[field]}
+                          onChange={(event) =>
+                            updateDraftItem(index, field, Number(event.target.value))
+                          }
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      <input
+                        aria-label={`${item.id} weight`}
+                        type="number"
+                        min="0"
+                        value={item.weightKg}
+                        onChange={(event) =>
+                          updateDraftItem(index, "weightKg", Number(event.target.value))
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`${item.id} quantity`}
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={item.qty}
+                        onChange={(event) =>
+                          updateDraftItem(index, "qty", Number(event.target.value))
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`${item.id} can stack on top`}
+                        type="checkbox"
+                        checked={item.canStackOnTop}
+                        onChange={(event) =>
+                          updateDraftItem(index, "canStackOnTop", event.target.checked)
+                        }
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="remove-item-button"
+                        onClick={() => removeDraftItem(index)}
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -147,6 +337,9 @@ function App() {
               <span className="eyebrow">PERFORMANCE OVERVIEW</span>
               <h3>Packing Summary</h3>
             </div>
+            <span className="strategy-badge">
+              Best Plan: {packingStrategyLabels[bestPacking.strategy]}
+            </span>
           </div>
 
           <div className="summary-grid">
@@ -211,7 +404,7 @@ function App() {
             <TruckVisualization
               truck={selectedLoad.truck}
               items={packingResult.loadedItems}
-              itemTypes={selectedLoad.items}
+              itemTypes={plannedItems}
             />
           </div>
         </section>
@@ -239,7 +432,7 @@ function App() {
               key={selectedLoad.name}
               truck={selectedLoad.truck}
               sequence={packingResult.loadingSequence}
-              itemTypes={selectedLoad.items}
+              itemTypes={plannedItems}
             />
           </div>
         </section>

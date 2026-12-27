@@ -16,7 +16,6 @@ export function isLoadingSequenceValid(
       return false;
     }
     // Rule 7: Check whether previously loaded items
-    // block the current item's entry path.
     if (
       isRearAccessBlocked(
         item,

@@ -1,5 +1,5 @@
 
-import type { Item } from "../types/packing.types";
+import type { Item, PackingStrategy } from "../types/packing.types";
 
 export interface ExpandedItem extends Item {
   instanceId: string;
@@ -30,4 +30,24 @@ export function sortItemsByVolume(
   return [...items].sort(
     (a, b) => calculateVolume(b) - calculateVolume(a)
   );
+}
+
+export function sortItemsByStrategy(
+  items: ExpandedItem[],
+  strategy: PackingStrategy
+): ExpandedItem[] {
+  const sorted = [...items];
+
+  switch (strategy) {
+    case "heaviest-first":
+      return sorted.sort((a, b) =>
+        b.weightKg - a.weightKg || calculateVolume(b) - calculateVolume(a)
+      );
+    case "longest-first":
+      return sorted.sort((a, b) =>
+        b.length - a.length || calculateVolume(b) - calculateVolume(a)
+      );
+    default:
+      return sortItemsByVolume(sorted);
+  }
 }
