@@ -4,6 +4,7 @@ import type {
   PlacedItem,
   Truck,
 } from "../types/packing.types";
+import Truck3DView from "./Truck3DView";
 
 interface TruckVisualizationProps {
   truck: Truck;
@@ -221,6 +222,18 @@ function TruckVisualization({
             Front (Cab) → Rear Doors
           </text>
         </svg>
+      </div>
+
+      <div className="truck-view truck-view-3d">
+        <div className="truck-view-heading">
+          <h3>3D View</h3>
+          <p>Drag to rotate | Scroll to zoom</p>
+        </div>
+        <Truck3DView
+          truck={truck}
+          items={items}
+          colorByItemId={colorById}
+        />
       </div>
     </section>
   );
